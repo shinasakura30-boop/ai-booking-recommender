@@ -1,0 +1,118 @@
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+AI / ML Engineer 
+Technical Assessment (Offline) 
+PhoenixDX 
+ 
+ 
+ 
+
+---PAGE BREAK---
+Purpose of the Assessment 
+The purpose of this assessment is to evaluate how candidates approach and solve 
+meaningful technical challenges that reflect real-world enterprise engineering. We are 
+interested in how they draw on their technical expertise, past experiences, and 
+engineering judgment to navigate complex scenarios and design practical, well-reasoned 
+solutions — while thoughtfully embedding AI into their workflow where appropriate. 
+We use this assessment to understand the following key areas: 
+●​ Technical Proficiency: The effectiveness of applying knowledge to a real-world 
+scenario. 
+●​ Analytical Skills: The ability to break down complex problems and develop clear, logical 
+solutions. 
+●​ Attention to Detail: The thoroughness and precision demonstrated in delivering a 
+complete and polished response. 
+ 
+Assessment Details 
+1.​Strategic Context 
+PhoenixDX is launching its Vietnam hub in Ho Chi Minh City to build foundational squads 
+delivering mission-critical enterprise platforms for global customers.  
+This is an AI-first engineering and applied research hub focused on building the next generation 
+of intelligent enterprise platforms. This is not a traditional delivery center and some of the goals 
+are to: 
+-​
+Re-architect mission-critical enterprise systems 
+-​
+Embed AI deeply into operational workflows 
+-​
+Experiment and research complex software technical challenges 
+-​
+Pioneer AI-augmented engineering practices 
+-​
+Accelerate enterprise modernization through intelligence orchestration. 
+The first major programme and initiative is a full-scale modernization and rebuild of a complex, 
+domain-rich event, travel, and operations management platform used by ~40,000 users globally. 
+The legacy modernization path is a rebuild & refactor approach aligned with PhoenixDX 
+legacy modernisation framework: 
+●​ Rebuild frontend in React 18 
+●​ Extract business logic into .NET 8 microservices 
+
+---PAGE BREAK---
+●​ Introduce event-driven architecture (Azure Service Bus) 
+●​ Decompose monolithic database into bounded contexts 
+●​ Establish CI/CD, IaC, observability foundations 
+This is not maintenance work.​
+This is Mission-critical enterprise modernization 
+ 
+2.​What We Are Building (Project) 
+Product A is effectively: 
+●​ An Expedia-like travel management system 
+●​ With event planning 
+●​ Workforce management 
+●​ Digital payments 
+●​ Automated booking 
+●​ Allocation algorithms 
+●​ Centralised communications 
+●​ AI-ready architecture for the next decade 
+Architecture principles include: 
+●​ Microservices (.NET 8) 
+●​ Event-driven design 
+●​ React frontend with shared design system 
+●​ Per-service databases 
+●​ CI/CD + IaC 
+●​ Observability 
+●​ AI-ready data foundation 
+ 
+3.​Assessment 
+AI / ML Engineer 
+The business wants to introduce AI-based booking recommendations. A problem to call out is 
+that early testing shows hallucinated suggestions in edge cases. 
+Constraints 
+●​ Accuracy and hallucination 
+
+---PAGE BREAK---
+●​ Cost ceiling is not defined but there is budget restrictions 
+●​ Human-in-the-Loop needs to be considered 
+Deliverables 
+●​ High-level AI workflow architecture 
+●​ Snippet of Python code to PoC a potential deliverable 
+●​ RAG pipeline design (if applicable) 
+●​ Evaluation harness design 
+○​ Golden dataset definition 
+○​ Edge case generation strategy 
+○​ Confidence scoring model 
+●​ Monitoring & drift detection plan 
+●​ CI/CD integration for AI validation 
+●​ AI usage declaration 
+ 
+Instructions and Submission 
+We are AI-native. All candidates should provide an AI Usage Declaration, including the 
+following: 
+●​ What AI tools (if any) were used during this exercise 
+●​ What sections were AI-assisted 
+●​ What you manually validated 
+●​ How you would prevent blind AI usage in your backend team 
+Submission Format: PDF and total length should be kept under 6 pages. 
+ 
+ 
+
+---PAGE BREAK---

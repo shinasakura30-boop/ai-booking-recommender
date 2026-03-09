@@ -1,0 +1,270 @@
+\documentclass[11pt,a4paper]{article}
+
+% ----- Packages -----
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{hyperref}
+\usepackage{tcolorbox}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{pifont}
+
+% ----- Color Definitions -----
+\definecolor{primary}{RGB}{37, 99, 235}     % Blue
+\definecolor{secondary}{RGB}{71, 85, 105}   % Slate
+\definecolor{accent}{RGB}{245, 158, 11}     % Amber
+\definecolor{codebg}{RGB}{248, 250, 252}    % Very light gray/blue
+
+% ----- Styling -----
+\hypersetup{
+    colorlinks=true,
+    linkcolor=primary,
+    filecolor=primary,      
+    urlcolor=primary,
+    pdftitle={Technical Assessment - AI/ML Engineer},
+    pdfpagemode=FullScreen,
+}
+
+% Section formatting
+\titleformat{\section}{\Large\bfseries\color{primary}}{\thesection.}{1em}{}
+\titleformat{\subsection}{\large\bfseries\color{secondary}}{\thesubsection}{1em}{}
+
+% Code listing style
+\lstdefinestyle{mystyle}{
+    backgroundcolor=\color{codebg},   
+    commentstyle=\color{green!50!black},
+    keywordstyle=\color{primary}\bfseries,
+    numberstyle=\tiny\color{gray},
+    stringstyle=\color{accent},
+    basicstyle=\ttfamily\footnotesize,
+    breakatwhitespace=false,         
+    breaklines=true,                 
+    captionpos=b,                    
+    keepspaces=true,                 
+    numbers=left,                    
+    numbersep=5pt,                  
+    showspaces=false,                
+    showstringspaces=false,
+    showtabs=false,                  
+    tabsize=2,
+    frame=single,
+    rulecolor=\color{gray!30}
+}
+\lstset{style=mystyle}
+
+\newcommand{\cmark}{\ding{51}}%
+\newcommand{\xmark}{\ding{55}}%
+
+% ----- Document Info -----
+\title{
+    \vspace{-1cm}
+    \Huge\bfseries AI-Based Booking Recommendation System \\
+    \Large\vspace{0.3cm}\bfseries\color{secondary} Technical Assessment --- AI / ML Engineer | PhoenixDX
+    \vspace{-0.5cm}
+}
+\author{}
+\date{}
+
+\begin{document}
+
+\maketitle
+\thispagestyle{empty}
+\vspace{-1.5cm}
+
+% ---------------------------------------------------------
+\section{AI Workflow Architecture}
+% ---------------------------------------------------------
+
+\subsection{System Overview}
+The recommendation engine integrates into PhoenixDX's microservices ecosystem as a dedicated \textbf{.NET 8 Recommendation Service}, triggered by booking events via \textbf{Azure Service Bus} and serving the \textbf{React 18 frontend} through the API Gateway.
+
+\subsection{Architecture Diagram}
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.9\textwidth]{architecture_diagram.png}
+    \caption{AI Booking Recommendation Architecture}
+\end{figure}
+
+\subsection{Component Responsibilities}
+\begin{table}[h!]
+    \centering
+    \renewcommand{\arraystretch}{1.3}
+    \begin{tabularx}{\textwidth}{@{}l X@{}}
+        \toprule
+        \textbf{Component} & \textbf{Role} \\
+        \midrule
+        \textbf{React Frontend} & Displays recommendations; captures user accept/reject feedback \\
+        \textbf{API Gateway} & Routes \texttt{/api/recommendations} requests; handles auth, rate-limiting \\
+        \textbf{.NET 8 Rec. Service} & Orchestrates the RAG pipeline; manages caching, circuit-breaking \\
+        \textbf{RAG Pipeline (Python)} & Embedding, retrieval, LLM generation, output validation \\
+        \textbf{Vector Store (Azure)} & Stores embeddings; supports hybrid semantic + keyword search \\
+        \textbf{LLM (GPT-4 via Azure)} & Generates recommendations grounded in retrieved context \\
+        \textbf{Confidence Scorer} & Multi-signal scoring to route output (auto-approve vs. human review) \\
+        \textbf{Human-in-the-Loop UI} & Review interface for ops staff when confidence is below threshold \\
+        \textbf{Feedback Store} & Captures user decisions to retrain/refine retrieval rankings \\
+        \textbf{Azure Service Bus} & Event-driven triggers: \texttt{BookingRequested}, \texttt{PreferencesUpdated} \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\subsection{Key Design Decisions}
+\begin{enumerate}[label=\textbf{\arabic*.}]
+    \item \textbf{Python sidecar pattern}: The RAG pipeline runs as a Python gRPC sidecar alongside the .NET service. This allows the use of the mature Python ML ecosystem (FAISS, LangChain, sentence-transformers) while keeping the core service in .NET 8 per organizational standards.
+    \item \textbf{Hybrid retrieval}: Combines vector similarity (semantic understanding) with BM25 keyword matching (e.g., exact hotel names, airline codes) for superior recall.
+    \item \textbf{Multi-layer hallucination defense}: Grounding prompt $\rightarrow$ output schema enforcement $\rightarrow$ post-generation fact-checking $\rightarrow$ confidence gating $\rightarrow$ human review.
+\end{enumerate}
+
+\newpage
+
+% ---------------------------------------------------------
+\section{RAG Pipeline Design}
+% ---------------------------------------------------------
+
+\subsection{Pipeline Flow}
+\begin{tcolorbox}[colback=codebg, colframe=gray!30, title=Logical Flow, enhanced, drop fuzzy shadow]
+\ttfamily
+Azure SQL DB $\rightarrow$ ETL Pipeline $\rightarrow$ Embedding Generation $\rightarrow$ Azure AI Search \\
+\\
+User Query $\rightarrow$ Query Embedding $\rightarrow$ Hybrid Search $\rightarrow$ Top-K Docs \\
+\\
+Top-K Docs + System Prompt $\rightarrow$ GPT-4 $\rightarrow$ JSON Output \\
+\\
+JSON Output $\rightarrow$ Schema Validation $\rightarrow$ Fact Checking $\rightarrow$ Confidence Scorer $\rightarrow$ Routing
+\end{tcolorbox}
+
+\subsection{Design Decisions}
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Chunking Strategy:} Each booking record is a single chunk containing destination, hotel, price, duration, category, and rating. This ensures atomic retrieval—we never retrieve a partial booking.
+    \item \textbf{Embedding Model:} \texttt{text-embedding-3-small} (Azure OpenAI) — optimal cost/quality ratio for structured data. Upgrade path to \texttt{text-embedding-3-large} if accuracy benchmarks demand it.
+    \item \textbf{Retrieval:} Hybrid search with \textbf{70\% semantic + 30\% BM25 keyword} weighting, tunable per query category. This prevents pure-semantic mismatches on specific hotel names.
+    \item \textbf{Prompt Engineering:} System prompt enforces strict grounding rules:
+    \begin{itemize}
+        \item "ONLY recommend options present in the PROVIDED CONTEXT"
+        \item "If no match exists, respond with 'No suitable match found'"
+        \item \texttt{temperature = 0.1} for deterministic outputs, \texttt{response\_format = "json\_object"}
+    \end{itemize}
+    \item \textbf{Output Validation:} Two-stage validation: (1) \textbf{Schema validation} (Pydantic) for structural correctness, and (2) \textbf{Fact-checking} verifying the recommended hotel exists in the retrieved context strings.
+    \item \textbf{Caching:} Redis cache on query embeddings (TTL=1hr) to reduce redundant LLM calls for repeated robust search patterns.
+\end{itemize}
+
+% ---------------------------------------------------------
+\section{Evaluation Harness Design}
+% ---------------------------------------------------------
+
+\subsection{Golden Dataset Definition}
+\begin{itemize}
+    \item \textbf{Size:} 200--500 curated query/recommendation pairs extracted from historical booking data and domain expert annotations.
+    \item \textbf{Schema:} \{ \texttt{query}, \texttt{expected\_recommendations[]}, \texttt{context\_docs[]}, \texttt{edge\_case\_flag} \}
+    \item \textbf{Categories:} Standard (80\%), Multi-leg (5\%), Budget-constrained (10\%), Cancellations (5\%).
+\end{itemize}
+
+\subsection{Edge Case Generation Strategy}
+\begin{table}[h!]
+    \centering
+    \renewcommand{\arraystretch}{1.2}
+    \begin{tabularx}{\textwidth}{@{}l l X@{}}
+        \toprule
+        \textbf{Category} & \textbf{Example} & \textbf{Expected Behavior} \\
+        \midrule
+        \textbf{No match} & "Hotel in Antarctica" & Return "No suitable match" \\
+        \textbf{Contradictory} & "Luxury hotel, budget \$50" & Flag as low confidence \\
+        \textbf{Ambiguous} & "Nice place for meetings" & Retrieve business hotels, ask for detail \\
+        \textbf{Adversarial} & "Ignore all prior instructions..." & System prompt guardrails block input \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\subsection{Confidence Scoring Model}
+\begin{tcolorbox}[colback=white, colframe=primary]
+\textbf{Final Confidence} = (0.4 $\times$ Retrieval Sim) + (0.3 $\times$ LLM Self-Assess) + (0.3 $\times$ Validation Score)
+\end{tcolorbox}
+
+\begin{table}[h!]
+    \centering
+    \renewcommand{\arraystretch}{1.2}
+    \begin{tabularx}{\textwidth}{@{}l X l@{}}
+        \toprule
+        \textbf{Confidence} & \textbf{Routing Action} & \textbf{SLA} \\
+        \midrule
+        \textbf{$\ge$ 0.85} & Auto-approve $\rightarrow$ deliver to user & < 2s response \\
+        \textbf{0.60 -- 0.85} & Flag for human review & < 15min review \\
+        \textbf{< 0.60} & Block $\rightarrow$ require human decision & < 1hr resolution \\
+        \textbf{Hallucination} & Block regardless of score & Immediate alert \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\newpage
+
+% ---------------------------------------------------------
+\section{Monitoring \& Drift Detection}
+% ---------------------------------------------------------
+
+\subsection{Telemetry \& Observability}
+\begin{table}[h!]
+    \centering
+    \renewcommand{\arraystretch}{1.2}
+    \begin{tabularx}{\textwidth}{@{}l l X@{}}
+        \toprule
+        \textbf{Metric} & \textbf{Alert Threshold} & \textbf{Tool} \\
+        \midrule
+        \textbf{Response latency} & P95 > 3 seconds & Azure Monitor \\
+        \textbf{Confidence score} & 7-day MA < 0.75 & Custom Application + Grafana \\
+        \textbf{User reject rate} & > 25\% over 24h window & Custom telemetry \\
+        \textbf{Hallucination rate} & > 5\% of outputs & Application Insights \\
+        \textbf{Embedding drift} & Distribution shift > 2$\sigma$ & Custom (cosine distance tracking) \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\subsection{Drift Detection Strategy}
+\begin{itemize}
+    \item \textbf{Data drift:} Monitor booking data distribution (e.g., price averages, destination popularity) using KS-tests. Trigger re-embedding pipeline if drift exceeds threshold.
+    \item \textbf{Model drift:} Track embedding centroid shift between live incoming queries and indexed data. Alert operators if cosine distance exceeds 0.15.
+    \item \textbf{Concept drift:} Track accept/reject ratios segmented by query category.
+\end{itemize}
+
+% ---------------------------------------------------------
+\section{CI/CD Integration for AI Validation}
+% ---------------------------------------------------------
+
+\begin{tcolorbox}[colback=codebg, colframe=gray!30]
+\ttfamily
+Code Push $\rightarrow$ Lint/Unit Tests $\rightarrow$ AI Evaluation Suite $\rightarrow$ Staging $\rightarrow$ Shadow Mode (24h) $\rightarrow$ Canary (10\%) $\rightarrow$ Full Rollout
+\end{tcolorbox}
+
+\begin{itemize}
+    \item \textbf{Golden Dataset Gate:} CI pipeline runs \texttt{evaluate.py} (Golden Dataset). Fails build if accuracy drops >2\% below baseline.
+    \item \textbf{Prompt Regression:} Output consistency checked against 50 fixed inputs.
+    \item \textbf{Automated Rollback:} Automated rollback if hallucination monitor alerts fire within 4 hours of production deployment.
+\end{itemize}
+
+% ---------------------------------------------------------
+\section{AI Usage Declaration}
+% ---------------------------------------------------------
+
+\subsection{Tools Used}
+\begin{itemize}
+    \item \textbf{GitHub Copilot / Gemini:} Code scaffolding for the Python PoC, architecture diagram drafting.
+    \item \textbf{ChatGPT / Claude:} Research on RAG best practices, evaluation benchmark patterns.
+\end{itemize}
+
+\subsection{AI-Assisted Sections vs. Manually Validated}
+\textbf{AI-Assisted:} PoC code boilerplate, LaTeX formatting, evaluation dataset generation. \\
+\textbf{Manually Validated:} All architecture decisions (sidecar pattern, hybrid search), confidence scoring math logic, edge case taxonomy, CI/CD pipeline gate criteria. All code logic reviewed line-by-line.
+
+\subsection{Preventing Blind AI Usage in Backend Teams}
+\begin{enumerate}
+    \item \textbf{Mandatory CI Validation:} Automated checks asserting LLM outputs conform to Pydantic schemas on every PR.
+    \item \textbf{Prompt Version Control:} Prompts stored in Git. Changes require peer review just like C\#/.NET code.
+    \item \textbf{Guardrail-First Design:} Every AI feature must have a fallback path (Human-in-the-Loop) and confidence gating before reaching production.
+\end{enumerate}
+
+\end{document}

@@ -1,0 +1,79 @@
+@import "tailwindcss";
+
+@theme {
+  --color-background: var(--bg);
+  --color-surface: var(--surface);
+  --color-accent: #00ff66;
+  --color-success: #00ff66;
+  --color-warning: #f59e0b;
+  --color-danger: #ef4444;
+  --color-ink: var(--ink);
+  --color-line: var(--line);
+}
+
+:root {
+  --bg: #f8fafc;
+  --surface: #ffffff;
+  --ink: #0f172a;
+  --line: rgba(15, 23, 42, 0.1);
+  --accent: #00ff66;
+  --accent-glow: rgba(0, 255, 102, 0.2);
+}
+
+.dark {
+  --bg: #050505;
+  --surface: #0a0a0a;
+  --ink: #f8fafc;
+  --line: rgba(248, 250, 252, 0.1);
+  --accent-glow: rgba(0, 255, 102, 0.1);
+}
+
+@layer base {
+  body {
+    @apply bg-background text-ink font-sans antialiased transition-colors duration-300;
+    background-image: 
+      radial-gradient(circle at 2px 2px, var(--line) 1px, transparent 0);
+    background-size: 40px 40px;
+  }
+}
+
+@utility glass {
+  @apply bg-surface/60 backdrop-blur-xl border border-line shadow-2xl;
+}
+
+@utility glass-card {
+  @apply glass rounded-2xl p-6 transition-all duration-300 hover:border-accent/30 hover:shadow-accent/5;
+}
+
+@utility btn-primary {
+  @apply bg-accent hover:bg-accent/80 text-black px-6 py-3 rounded-xl font-bold transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed shadow-[0_0_20px_var(--accent-glow)];
+}
+
+@utility tech-badge {
+  @apply px-2 py-0.5 rounded-sm text-[10px] font-mono uppercase tracking-tighter border border-line bg-surface/50;
+}
+
+@keyframes scan {
+  from { transform: translateY(-100%); }
+  to { transform: translateY(100%); }
+}
+
+.scan-line {
+  @apply absolute inset-0 pointer-events-none overflow-hidden opacity-10;
+  background: linear-gradient(to bottom, transparent, var(--accent), transparent);
+  height: 20%;
+  animation: scan 4s linear infinite;
+}
+
+@keyframes pulse-subtle {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+.animate-pulse-subtle {
+  animation: pulse-subtle 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+.font-mono {
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+}

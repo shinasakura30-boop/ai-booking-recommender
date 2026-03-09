@@ -1,0 +1,211 @@
+# PhoenixDX AI/ML Engineer — Technical Assessment Plan
+
+## Understanding the Problem
+
+PhoenixDX is modernizing a complex **travel, event & operations management platform** (~40,000 global users) — similar to Expedia but with event planning, workforce management, digital payments, and automated booking. The assessment asks you to design an **AI-based booking recommendation system** that addresses **hallucination in edge cases**, budget constraints, and human-in-the-loop requirements.
+
+**Submission**: PDF, ≤ 6 pages total.
+
+---
+
+## Deliverables Checklist
+
+| # | Deliverable | Description |
+|---|------------|-------------|
+| 1 | **AI Workflow Architecture** | High-level diagram showing how the AI recommendation engine fits into the microservices architecture |
+| 2 | **Python PoC Snippet** | Working code demonstrating a key piece of the recommendation pipeline |
+| 3 | **RAG Pipeline Design** | Retrieval-Augmented Generation design to ground recommendations in real data |
+| 4 | **Evaluation Harness** | Golden dataset, edge-case strategy, and confidence scoring |
+| 5 | **Monitoring & Drift Detection** | Plan for production observability of the AI system |
+| 6 | **CI/CD Integration for AI** | How AI model validation fits into the deployment pipeline |
+| 7 | **AI Usage Declaration** | Transparency on how AI tools were used during the assessment itself |
+
+---
+
+## Recommended Approach Per Deliverable
+
+### 1. High-Level AI Workflow Architecture
+
+> [!IMPORTANT]
+> This is the centerpiece — make it visual with a clear architecture diagram.
+
+**What to include:**
+- **Architecture diagram** (Mermaid or draw.io) showing:
+  - React Frontend → API Gateway → .NET 8 Recommendation Microservice
+  - Recommendation Service → RAG Pipeline (Vector DB + LLM)
+  - Booking DB (bounded context) as the source-of-truth
+  - Human-in-the-Loop approval gate for low-confidence recommendations
+  - Azure Service Bus for event-driven triggers (e.g., "new booking request" event)
+- **Key components:**
+  - **Embedding Service** — encodes booking/travel data into vectors
+  - **Vector Store** (e.g., Azure AI Search, Qdrant, or Pinecone)
+  - **LLM Orchestrator** (LangChain/Semantic Kernel) with guardrails
+  - **Confidence Scorer** — determines if recommendations need human review
+  - **Feedback Loop** — captures user accept/reject signals for improvement
+
+**Suggested tools:** Mermaid diagram or a clean draw.io/Excalidraw export
+
+---
+
+### 2. Python PoC Snippet
+
+**What to build — a minimal RAG-based booking recommender:**
+
+```
+User query → Retrieve similar past bookings → LLM generates recommendation → Confidence check → Output
+```
+
+**Key components to demonstrate:**
+- Embedding past booking data (using `sentence-transformers` or OpenAI embeddings)
+- Storing/querying from a vector store (FAISS for the PoC)
+- LLM call with a structured prompt that grounds output in retrieved data
+- Confidence scoring (e.g., cosine similarity threshold + LLM self-evaluation)
+- Hallucination guard: validate LLM output against retrieved facts
+
+**Recommended stack:**
+| Component | Library |
+|-----------|---------|
+| Embeddings | `sentence-transformers` or `openai` |
+| Vector Store | `faiss-cpu` (PoC) / Azure AI Search (production) |
+| LLM | `openai` (GPT-4) or `google-generativeai` (Gemini) |
+| Orchestration | `langchain` or plain Python |
+| Validation | Custom pydantic models for output structure |
+
+---
+
+### 3. RAG Pipeline Design
+
+**Architecture:**
+
+```
+[Booking DB] → ETL/Sync → [Embedding Pipeline] → [Vector Store]
+                                                        ↓
+[User Query] → [Query Embedding] → [Similarity Search] → [Top-K Results]
+                                                        ↓
+                              [LLM Prompt: Query + Retrieved Context] → [Structured Output]
+                                                        ↓
+                              [Post-Processing: Validation + Confidence Score]
+```
+
+**Design decisions to document:**
+- **Chunking strategy** — How booking records are segmented (by trip, by hotel, by route)
+- **Embedding model** — Trade-off between cost and quality (e.g., `text-embedding-3-small` for cost, `text-embedding-3-large` for quality)
+- **Retrieval strategy** — Hybrid search (semantic + keyword/BM25) for better recall
+- **Prompt engineering** — System prompt with strict grounding instructions ("Only recommend options present in the retrieved context")
+- **Output validation** — Pydantic schema enforcement to prevent free-form hallucination
+- **Caching layer** — Cache frequent query patterns to reduce cost
+
+---
+
+### 4. Evaluation Harness Design
+
+#### a) Golden Dataset Definition
+- **Source:** Curate from historical booking data — 100–500 query/recommendation pairs
+- **Structure:** `{ query, expected_recommendations[], context_documents[], edge_case_flag }`
+- **Categories:** Standard bookings, group bookings, last-minute changes, cancellations, multi-leg travel, budget-constrained bookings
+
+#### b) Edge Case Generation Strategy
+- **Adversarial testing:** Queries with no valid match, contradictory constraints, ambiguous destinations
+- **Boundary cases:** Extremely high/low budgets, dates with no availability, requests in unsupported regions
+- **Data poisoning tests:** Inject incorrect data to verify the system doesn't blindly trust retrieved context
+- **Template:** Define edge case categories and generate systematically (not just random)
+
+#### c) Confidence Scoring Model
+- **Multi-signal approach:**
+  - **Retrieval confidence** — Average cosine similarity of top-K retrieved documents
+  - **LLM self-assessment** — Ask the LLM to rate its own confidence (calibrated with ground truth)
+  - **Output validation score** — Does the output pass schema validation and business rules?
+  - **Composite score** = weighted combination → routes to Human-in-the-Loop if below threshold
+- **Thresholds:**
+  - `≥ 0.85` → Auto-approve
+  - `0.60–0.85` → Flag for review
+  - `< 0.60` → Block, require human decision
+
+---
+
+### 5. Monitoring & Drift Detection Plan
+
+| Metric | What to Track | Tool |
+|--------|--------------|------|
+| **Latency** | P50/P95/P99 of recommendation response time | Azure Monitor / Prometheus |
+| **Accuracy** | User accept/reject rate on recommendations | Custom telemetry |
+| **Confidence Distribution** | Histogram of confidence scores over time | Grafana dashboard |
+| **Embedding Drift** | Statistical distance between live query embeddings and training distribution | Custom (cosine distance monitoring) |
+| **Data Drift** | Schema/distribution changes in booking data | Great Expectations / custom |
+| **LLM Output Drift** | Track changes in output patterns (length, formatting, refusal rate) | LLM observability (Langfuse / Phoenix) |
+| **Cost** | Token usage, API costs per recommendation | Azure Cost Management |
+
+**Alerting rules:**
+- Confidence score moving average drops below threshold → Page on-call
+- Reject rate exceeds 30% over a rolling window → Trigger model evaluation
+- Embedding drift exceeds threshold → Trigger re-indexing pipeline
+
+---
+
+### 6. CI/CD Integration for AI Validation
+
+**Pipeline stages:**
+
+```
+[Code Change] → [Unit Tests] → [Integration Tests] → [AI Evaluation Suite] → [Staging Deploy] → [Shadow Mode] → [Production]
+```
+
+**AI-specific CI/CD steps:**
+1. **Pre-merge:** Run evaluation harness against golden dataset — fail if accuracy drops below baseline
+2. **Prompt regression tests:** Version-control prompts, test for output consistency on fixed inputs
+3. **Embedding model validation:** If embedding model changes, run similarity benchmarks
+4. **Shadow deployment:** Run new model alongside production, compare outputs before cutover
+5. **Canary release:** Gradual rollout with real-time monitoring of confidence/reject metrics
+6. **Rollback trigger:** Automatic rollback if monitoring thresholds are violated within first N hours
+
+---
+
+### 7. AI Usage Declaration
+
+**Template to fill in:**
+- **AI tools used:** (e.g., GitHub Copilot, ChatGPT, Gemini — be honest)
+- **Sections AI-assisted:** (e.g., "PoC code scaffolding, diagram generation")
+- **Manually validated:** (e.g., "Architecture decisions, evaluation metrics, all code logic reviewed")
+- **Preventing blind AI usage in the team:**
+  - Mandatory code review for AI-generated code
+  - AI output linting/validation in CI (e.g., structured output checks)
+  - Team guidelines: "AI as co-pilot, not auto-pilot"
+  - Regular prompt audits and documentation of AI-assisted decisions
+
+---
+
+## Suggested Document Structure (≤ 6 pages)
+
+| Page | Content |
+|------|---------|
+| **1** | Title + Strategic Context summary + AI Workflow Architecture diagram |
+| **2** | RAG Pipeline Design (with diagram) |
+| **3** | Python PoC Code Snippet (with annotations) |
+| **4** | Evaluation Harness (golden dataset, edge cases, confidence scoring) |
+| **5** | Monitoring & Drift Detection + CI/CD Integration |
+| **6** | AI Usage Declaration |
+
+---
+
+## Recommended Execution Order
+
+1. **Start** with the Architecture Diagram — it frames everything else
+2. **Then** the RAG Pipeline Design — it's the technical core
+3. **Write** the Python PoC — keep it concise, ~40–60 lines with comments
+4. **Design** the Evaluation Harness — show rigor
+5. **Draft** Monitoring + CI/CD — show production-readiness thinking
+6. **Finish** with AI Usage Declaration — be transparent
+7. **Polish** — ensure ≤ 6 pages, clean formatting, professional tone
+
+---
+
+## What to Emphasize to Stand Out
+
+> [!TIP]
+> The assessment evaluates engineering judgment — not just knowledge.
+
+- **Hallucination mitigation** is the core problem. Show multiple layers of defense (grounding, validation, confidence scoring, HITL)
+- **Production thinking** — monitoring, drift, CI/CD, rollback. Don't just design for day-1.
+- **Cost awareness** — mention caching, model selection trade-offs, token optimization
+- **Enterprise context** — mention Azure Service Bus, .NET 8 integration, bounded contexts. Show you understand their stack.
+- **Human-in-the-Loop** — design it as a first-class citizen, not an afterthought
